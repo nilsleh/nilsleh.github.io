@@ -24,17 +24,17 @@ jobs:
         with:
           # Check out the code from the branch that triggered the workflow
           # This should be the 'nils' branch based on the trigger above
-          ref: ${{ github.ref }} 
-          
+          ref: ${{ github.ref }}
+
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
           # Use the latest Ruby version supported by Jekyll/GitHub Actions
-          ruby-version: '3.3' 
+          ruby-version: "3.3"
           bundler-cache: true # Installs dependencies from Gemfile.lock
 
       - name: Install Dependencies and Build Jekyll Site
-        # The 'bundle exec' command ensures that we use the gem versions 
+        # The 'bundle exec' command ensures that we use the gem versions
         # specified in your Gemfile.lock, resolving the 'toc' and other errors.
         run: |
           bundle install
@@ -48,7 +48,7 @@ jobs:
         # Upload the generated static files from the default Jekyll output directory (_site)
         uses: actions/upload-pages-artifact@v3
         with:
-          path: '_site'
+          path: "_site"
 
   # Job to deploy the artifact to GitHub Pages
   deploy:

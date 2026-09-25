@@ -22,6 +22,7 @@ On January 25, 2022, ESA deployed Processing Baseline 04.00 for Sentinel-2 produ
 The TerraMesh paper states that "the +1000 offset is removed from post-2022 data" and reports a value range of [0, 10000] for S2L2A. However, using the currently available data on [Hugginface](https://huggingface.co/datasets/ibm-esa-geospatial/TerraMesh), there seem to be inconsistencies that I did not find reported anywhere.
 
 ## Downn the rabbit hole
+
 What lead me to investigate the data normalization more carefully was two things:
 
 1. Observing regularly occuring fluctuation loss patterns that might be due to inconsistent statistics
@@ -38,7 +39,6 @@ The plot below is from the TerraMesh Huggingface showing the distribution of sam
         <img src="/assets/img/blog/terramesh/data_per_year.png" alt="Channel histograms showing histogram extending into negative values" width="800" class="img-fluid" />
     </div>
 </div>
-
 
 ### Channel Histograms
 
@@ -69,25 +69,23 @@ The scatter plot reveals the sharp transition on January 24, 2022. Pre-baseline 
 Computing separate statistics for pre- and post-baseline samples reveals systematic differences across channels of Pre and Post.
 
 | Channel | Pre Mean | Post Mean | Pre Min | Post Min | Pre Std | Post Std | Diff (Mean) |
-|:---|:---|:---|:---|:---|:---|:---|:---|
-| B01 | 2722.7 | 1756.5 | 635.0 | 619.0 | 1746.1 | 1421.3 | -966.2 |
-| B02 | 2501.4 | 1548.4 | 1.0 | -542.0 | 1794.7 | 1490.4 | -953.0 |
-| B03 | 2370.2 | 1466.1 | 146.0 | -209.0 | 1655.9 | 1415.4 | -904.2 |
-| B04 | 2444.1 | 1505.8 | 1.0 | -96.0 | 1932.4 | 1656.1 | -938.3 |
-| B05 | 2660.2 | 1723.3 | 1.0 | -480.0 | 1921.2 | 1625.7 | -936.9 |
-| B06 | 3209.0 | 2323.1 | 1.0 | -423.0 | 1816.5 | 1526.4 | -885.9 |
-| B07 | 3468.7 | 2608.3 | 2.0 | -474.0 | 1798.9 | 1523.8 | -860.5 |
-| B08 | 3385.8 | 2528.2 | 1.0 | -24.0 | 1739.3 | 1471.5 | -857.5 |
-| B8A | 3649.9 | 2801.1 | 1.0 | -698.0 | 1778.5 | 1516.6 | -848.8 |
-| B09 | 1799.9 | 968.0 | 8.0 | -19.0 | 1053.0 | 873.7 | -831.9 |
-| B11 | 791.8 | 37.9 | 1.0 | -9.0 | 442.8 | 103.2 | -753.9 |
-| B12 | 2739.2 | 2016.9 | 1.0 | -46.0 | 1312.8 | 1215.8 | -722.3 |
-
+| :------ | :------- | :-------- | :------ | :------- | :------ | :------- | :---------- |
+| B01     | 2722.7   | 1756.5    | 635.0   | 619.0    | 1746.1  | 1421.3   | -966.2      |
+| B02     | 2501.4   | 1548.4    | 1.0     | -542.0   | 1794.7  | 1490.4   | -953.0      |
+| B03     | 2370.2   | 1466.1    | 146.0   | -209.0   | 1655.9  | 1415.4   | -904.2      |
+| B04     | 2444.1   | 1505.8    | 1.0     | -96.0    | 1932.4  | 1656.1   | -938.3      |
+| B05     | 2660.2   | 1723.3    | 1.0     | -480.0   | 1921.2  | 1625.7   | -936.9      |
+| B06     | 3209.0   | 2323.1    | 1.0     | -423.0   | 1816.5  | 1526.4   | -885.9      |
+| B07     | 3468.7   | 2608.3    | 2.0     | -474.0   | 1798.9  | 1523.8   | -860.5      |
+| B08     | 3385.8   | 2528.2    | 1.0     | -24.0    | 1739.3  | 1471.5   | -857.5      |
+| B8A     | 3649.9   | 2801.1    | 1.0     | -698.0   | 1778.5  | 1516.6   | -848.8      |
+| B09     | 1799.9   | 968.0     | 8.0     | -19.0    | 1053.0  | 873.7    | -831.9      |
+| B11     | 791.8    | 37.9      | 1.0     | -9.0     | 442.8   | 103.2    | -753.9      |
+| B12     | 2739.2   | 2016.9    | 1.0     | -46.0    | 1312.8  | 1215.8   | -722.3      |
 
 These differences closely match the expected ~1000 offset, confirming that the two data populations have not been harmonized.
 
 The bar plot visualizes these difference, for the pre date (blue), post date(orange), and the original provided statistics (green).
-
 
 <div class="row justify-content-center">
     <div class="col-sm-10">
@@ -132,9 +130,9 @@ The same procedure can then be used to normalize the S2L2A modality data when tr
 Models pretrained on TerraMesh that just use the existing normalization stats may have learned representations that implicitly encode the baseline discontinuity. When fine-tuning or evaluating on downstream datasets that use consistently processed Sentinel-2 data (such as data from Google Earth Engine's harmonized collections), there may be a distribution mismatch.
 
 I hypothesize that:
+
 - Performance on downstream tasks using pre-2022 imagery may differ from post-2022 imagery
 - Fine-tuning with unharmonized data may yield suboptimal results if the pretrained representations expect the mixed distribution
-
 
 <!-- ### Experimental results
 
@@ -142,4 +140,4 @@ I am conducting further experiments that test the impact of this discrepancy and
 
 ## Conclusion
 
-Large-scale dataset curation is challenging, and subtle issues like processing baseline changes can be overlooked. We provide a  concrete fix (time-aware harmonization) for those who wish to try this and highlight the importance of data deep dives when working with complex multi-year satellite imagery datasets.
+Large-scale dataset curation is challenging, and subtle issues like processing baseline changes can be overlooked. We provide a concrete fix (time-aware harmonization) for those who wish to try this and highlight the importance of data deep dives when working with complex multi-year satellite imagery datasets.

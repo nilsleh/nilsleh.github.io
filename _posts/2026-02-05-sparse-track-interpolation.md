@@ -11,7 +11,7 @@ In my current work on data assimilation, the task involves querying satellite al
 
 ## The Setup
 
-The particular tracks come from satellite altimetry that measure sea surface height. Unlike a standard RGB imagery or a dense grid of weather data, these observations are inherently *sparse*. A typical retrieved region might be 180×150 pixels, but only a thin set of near-vertical tracks actually contain valid measurements. The rest is NaN, no data. Coverage might just be 5–10% of the full patch size.
+The particular tracks come from satellite altimetry that measure sea surface height. Unlike a standard RGB imagery or a dense grid of weather data, these observations are inherently _sparse_. A typical retrieved region might be 180×150 pixels, but only a thin set of near-vertical tracks actually contain valid measurements. The rest is NaN, no data. Coverage might just be 5–10% of the full patch size.
 
 However, oftentimes ML pipeline need fixed-size inputs (say, 128×128), so at some point the retrieved geospatial patch has to be resized. The default approach in the Computer Vision domain is to use PyTorch's `F.interpolate` with `mode="bilinear"` , which is commonly seen in every deep learning code base.
 
@@ -19,8 +19,7 @@ However, oftentimes ML pipeline need fixed-size inputs (say, 128×128), so at so
 
 After noticing the issue, that the interpolation was removing much if not all of the original sparse tracks, I wanted to understand the issue in more detail. Bilinear interpolation computes a weighted average of the four nearest source pixels for every output pixel. That works beautifully when all four neighbors contain valid data. But when most of the grid is NaN, the arithmetic falls apart immediately.
 
-Any operation involving NaN produces NaN. So if even *one* of the four neighbors is NaN (which, in a 5% coverage field, is almost guaranteed) the output pixel becomes NaN, meaning that the bilinear resize of sparse track data returns an almost entirely empty grid. Coverage drops from a modest but usable percentage to effectively zero. Your model receives a observation with no data.
-
+Any operation involving NaN produces NaN. So if even _one_ of the four neighbors is NaN (which, in a 5% coverage field, is almost guaranteed) the output pixel becomes NaN, meaning that the bilinear resize of sparse track data returns an almost entirely empty grid. Coverage drops from a modest but usable percentage to effectively zero. Your model receives a observation with no data.
 
 <div class="row justify-content-center">
     <div class="col-sm-10">
@@ -36,11 +35,11 @@ The downside however is that the output can look blocky. There's no smoothing, a
 
 ## Sparse Resize: Mask-Weighted Bilinear Interpolation
 
-So what are other possible alternativves? One idea is: *what if we could do bilinear interpolation, but only over the valid pixels, while accounting for the sparse tracks explicitly?*
+So what are other possible alternativves? One idea is: _what if we could do bilinear interpolation, but only over the valid pixels, while accounting for the sparse tracks explicitly?_
 
 The approach works in two parallel streams:
 
-1. **Zero-fill the data.** Replace all NaNs with zero, then apply standard bilinear interpolation. This gives you a smooth but *diluted* result — wherever data was missing, the zeros drag the average down.
+1. **Zero-fill the data.** Replace all NaNs with zero, then apply standard bilinear interpolation. This gives you a smooth but _diluted_ result — wherever data was missing, the zeros drag the average down.
 
 2. **Interpolate a validity mask.** Create a binary mask (1 where data exists, 0 where NaN), and bilinear-interpolate that mask with the same parameters. This mask tells you, for each output pixel, what fraction of its interpolation neighborhood was actually valid.
 
@@ -59,7 +58,7 @@ def sparse_resize(data, size, mode="bilinear"):
     return output
 ```
 
-This is elegant because it reuses the exact same bilinear kernel with the same smooth interpolation behavior, but the mask normalization ensures that the *magnitude* of the signal is preserved regardless of local data density. Tracks don't bleed away into nothing. The coverage in the output closely tracks the coverage in the input, just remapped to the target grid.
+This is elegant because it reuses the exact same bilinear kernel with the same smooth interpolation behavior, but the mask normalization ensures that the _magnitude_ of the signal is preserved regardless of local data density. Tracks don't bleed away into nothing. The coverage in the output closely tracks the coverage in the input, just remapped to the target grid.
 
 Also note that we are interested in keeping track of the NaN areas before the data becomes a model input, because we need data availability as a mask.
 
@@ -88,9 +87,9 @@ In practice, the two mask-weighted methods produce similar results. The choice b
 
 ## A Note on Coverage
 
-Looking at the comparison plot, one thing stands out: the mask-weighted methods don't just preserve coverage, they actually *increase* it. The original data sits at 6.20% coverage, and nearest-neighbor faithfully preserves that at 6.18%. But sparse resize jumps to 12.59% and adaptive pooling to 13.73%.
+Looking at the comparison plot, one thing stands out: the mask-weighted methods don't just preserve coverage, they actually _increase_ it. The original data sits at 6.20% coverage, and nearest-neighbor faithfully preserves that at 6.18%. But sparse resize jumps to 12.59% and adaptive pooling to 13.73%.
 
-This makes sense once you think about what each method is doing geometrically. In sparse resize, the bilinear kernel blends across a small neighborhood, so an output pixel can become valid even if only *some* of its four neighbors held data, as long as the interpolated mask exceeds the 1e-4 threshold. The interpolation effectively smears the tracks slightly wider than they were in the original. Similarly, adaptive pooling groups source pixels into rectangular bins, and any bin containing at least 5% valid pixels produces a valid output. Since a bin can span several source columns, a track that was one pixel wide in the source might contribute valid data to a wider footprint in the output.
+This makes sense once you think about what each method is doing geometrically. In sparse resize, the bilinear kernel blends across a small neighborhood, so an output pixel can become valid even if only _some_ of its four neighbors held data, as long as the interpolated mask exceeds the 1e-4 threshold. The interpolation effectively smears the tracks slightly wider than they were in the original. Similarly, adaptive pooling groups source pixels into rectangular bins, and any bin containing at least 5% valid pixels produces a valid output. Since a bin can span several source columns, a track that was one pixel wide in the source might contribute valid data to a wider footprint in the output.
 
 In both cases, the mask-and-divide approach is more permissive than the original binary valid/invalid distinction, it recovers partial information from mixed neighborhoods. Nearest-neighbor, by contrast, does a strict one-to-one copy, so coverage stays almost identical (the tiny 0.02% drop is just rounding from the grid remapping).
 
